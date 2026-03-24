@@ -1,0 +1,221 @@
+<canvas id = "window" width = 800 height = 600></canvas>
+<script>
+    const canv = document.getElementById("window");
+    const ctx = canv.getContext("2d");
+
+    const separator_width = 25;
+    const separator_gap_count = 10;
+    const separator_gap = canv.height / separator_gap_count;
+
+    class Paddle {
+        static width = 30;
+        static height = 100;
+        static speed = 200;
+
+        x = 0;
+        y = canv.height / 2;
+        vy = 0;
+
+        constructor(x)
+        {
+            this.x = x;
+        }
+        
+        move_up(dt) 
+        {
+            this.y -= this.SPEED * dt;
+        }
+
+        move_down(dt) 
+        {
+            this.y += this.SPEED * dt;
+        }
+    }
+
+    class Ball {
+        static width = 20;
+
+        vx = 120;
+        vy = 0;
+        x = canv.width / 2;
+        y = canv.height / 2;
+
+        reset() {
+            this.vx = Math.random() > 0.5 ? 120 : -80;
+            this.vy = 80;
+            this.x = canv.width / 2;
+            this.y = canv.height / 2;
+        }
+    }
+
+    const PADDLES = [new Paddle(0), new Paddle(canv.width - Paddle.width)];
+    const BALL = new Ball();
+    const SCORES = [0, 0];
+
+    var running = true;
+    const KEY_STATE = {
+        "w": false,
+        "a": false,
+        "ArrowUp": false,
+        "ArrowDown": false,
+    };
+
+    var START_T = 0;
+    var END_T = 0;
+    var DT = 0;
+
+    //---------------ENTRY POINT------------------
+    main();
+    //---------------ENTRY POINT------------------
+
+    function main() 
+    {
+        init();
+        //begin game loop
+        update();
+    }
+    
+    function init()
+    {
+        document.addEventListener("keydown",
+            (event) => {
+                KEY_STATE[event.key] = true;
+            }
+        );
+
+        document.addEventListener("keyup",
+            (event) => {
+                KEY_STATE[event.key] = false;
+            }
+        );
+    }
+
+    function draw() 
+    {
+        //clear screen
+        ctx.fillStyle = "black"
+        ctx.fillRect(0, 0, canv.width, canv.height);
+
+        draw_separator();
+        draw_paddles();
+        draw_ball();
+        draw_scores();
+    }
+
+    function update() 
+    {
+        START_T = END_T;
+
+        handle_input();
+        update_collision();
+        update_position(DT);
+        update_score();
+
+        draw();
+        requestAnimationFrame(update);
+
+        END_T = new Date().getMilliseconds();
+        DT = (END_T > START_T) ? (END_T - START_T) / 1000 : DT;
+    }
+
+    function handle_input()
+    {
+        if(KEY_STATE['w']) {
+            PADDLES[0].vy = -Paddle.speed;
+        } 
+        else if(KEY_STATE['s']) {
+            PADDLES[0].vy = Paddle.speed;
+        } else {
+            PADDLES[0].vy = 0;
+        }
+
+        if(KEY_STATE['ArrowUp']) {
+            PADDLES[1].vy = -Paddle.speed;
+        } 
+        else if(KEY_STATE['ArrowDown']) {
+            PADDLES[1].vy = Paddle.speed;
+        } else {
+            PADDLES[1].vy = 0;
+        }
+    }
+
+    function update_collision() 
+    {
+        if(BALL.y <= 0 || BALL.y + Ball.width >= canv.height) {
+            BALL.vy *= -1;
+        }
+
+        let normalized_paddle_y = 2 * (BALL.y - PADDLES[0].y + Ball.width) / (Paddle.height + Ball.width) - 1;
+        if(
+            BALL.x <= PADDLES[0].x + Paddle.width
+            && normalized_paddle_y >= -1
+            && normalized_paddle_y <= 1
+        ) {
+            BALL.vx *= -1.1;
+            BALL.vy = normalized_paddle_y * BALL.vx;
+            return;
+        }
+
+        normalized_paddle_y = 2 * (BALL.y - PADDLES[1].y + Ball.width) / (Paddle.height + Ball.width) - 1;
+        if(
+            BALL.x + Ball.width >= PADDLES[1].x
+            && normalized_paddle_y >= -1
+            && normalized_paddle_y <= 1
+        ) {
+            BALL.vx *= -1.1;
+            BALL.vy = - normalized_paddle_y * BALL.vx;
+            return;
+        }
+    }
+
+    function update_score()
+    {
+        if(BALL.x + Ball.width > canv.width) {
+            SCORES[1] += 1;
+            BALL.reset();
+        } else if(BALL.x < 0) {
+            SCORES[0] += 1;
+            BALL.reset();
+        }
+    }
+
+    function update_position(dt)
+    {
+        for(const paddle of PADDLES) {
+            paddle.y += paddle.vy * dt;
+        }
+
+        BALL.x += BALL.vx * dt;
+        BALL.y += BALL.vy * dt;
+    }
+
+    function draw_paddles()
+    {
+        ctx.fillStyle = "white";
+        for(const paddle of PADDLES) {
+            ctx.fillRect(paddle.x, paddle.y, Paddle.width, Paddle.height);
+        }
+
+    }
+
+    function draw_ball() 
+    {
+        ctx.fillStyle = "red";
+        ctx.fillRect(BALL.x, BALL.y, Ball.width, Ball.width);
+    }
+
+    function draw_scores() 
+    {
+        ctx.fillStyle = "white";
+        ctx.font = "48px serif"
+        ctx.fillText(`${SCORES[0]} : ${SCORES[1]}`, 0, 48);
+    }
+
+    function draw_separator()
+    {
+        ctx.fillStyle = "white";
+        for(let i = 0; i < separator_gap_count; i += 2) {
+            ctx.fillRect((canv.width - 25) / 2, i * separator_gap, 25, separator_gap);
+        }
+    }
+</script>
